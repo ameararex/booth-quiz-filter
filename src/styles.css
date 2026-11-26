@@ -27,6 +27,7 @@ form label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6
 .search-line { display: flex; gap: 8px; }
 .search-label-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 6px; }
 .search-label-row label { margin-bottom: 0; }
+.search-label-note { font-size: 0.85rem; }
 .search-label-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; }
 .last-updated { margin-left: auto; font-size: 11px; color: #526475; }
 input[type="search"] { min-width: 0; flex: 1; border: 1px solid #99b8d8; border-radius: 3px; padding: 10px 12px; font-size: 16px; background: #fff; }

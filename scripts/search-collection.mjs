@@ -13,6 +13,8 @@ export async function collectSearchProducts({ readPage, readLikes, pageLimit = I
   const products = new Map();
   const signatures = new Set();
   let url = new URL(SEARCH_URL);
+  const expectedSearch = new URLSearchParams(url.search);
+  expectedSearch.sort();
   for (let page = 1; ; page++) {
     const cache = await readPage(url.href, page);
     const parsed = parseBoothPage(cache.html, url.href);
@@ -27,7 +29,11 @@ export async function collectSearchProducts({ readPage, readLikes, pageLimit = I
     await onPage(snapshot);
     if (!parsed.hasMore || page >= pageLimit) return { products: [...products.values()], snapshot };
     const next = new URL(parsed.nextUrl);
-    if (next.searchParams.getAll('sort').length !== 1 || next.searchParams.get('sort') !== 'new' || next.searchParams.getAll('page').length !== 1 || Number(next.searchParams.get('page')) !== page + 1 || [...next.searchParams.keys()].some((key) => !['sort', 'page'].includes(key))) throw new Error('検索条件・新着順・ページ番号が変わったため停止します。');
+    const pageNumbers = next.searchParams.getAll('page');
+    const nextSearch = new URLSearchParams(next.search);
+    nextSearch.delete('page');
+    nextSearch.sort();
+    if (pageNumbers.length !== 1 || pageNumbers[0] !== String(page + 1) || nextSearch.toString() !== expectedSearch.toString()) throw new Error('検索条件・新着順・ページ番号が変わったため停止します。');
     url = next;
   }
 }

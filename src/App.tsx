@@ -15,7 +15,6 @@ import { sortProducts } from './lib/presentation.ts';
 import type { SortOrder } from './lib/presentation.ts';
 
 const PAGE_SIZE = 60;
-const BOOTH_SEARCH_URL = 'https://booth.pm/ja/search/' + encodeURIComponent('クイズ') + '?sort=new';
 
 function download(text: string, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
@@ -140,6 +139,8 @@ export function App() {
   }, [reload]);
 
   const hiddenShops = new Set(hidden.list.shops.map((entry) => entry.id));
+  const sourceUrl = catalog?.sourceUrl ? new URL(catalog.sourceUrl) : null;
+  const isQuizTagCatalog = sourceUrl?.pathname === '/ja/items' && sourceUrl.searchParams.getAll('tags[]').join(',') === 'クイズ';
   const scopedProducts = catalog ? sortProducts(catalog.products, catalog.mode, sortOrder, catalog.sorts) : [];
   // 保存は即時に行い、消えるアニメーションの間だけ対象ショップの商品を残す。
   const available = scopedProducts.filter((product) => !hiddenShops.has(product.shopId) || product.shopId === pendingHide);
@@ -232,7 +233,7 @@ export function App() {
 
         {view === 'catalog' ? <>
           <h2 className="sr-only">商品を探す</h2>
-          <form className="search-panel" role="search" onSubmit={(event) => { event.preventDefault(); setPage(1); }}><div className="search-label-row"><div className="search-label-group"><label htmlFor="search">商品名・ショップ名</label></div><span className="last-updated">最終更新：{catalog?.fetchedAt ? <time dateTime={catalog.fetchedAt}>{new Date(catalog.fetchedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })} JST</time> : catalog?.mode === 'sample' ? '未取得（サンプル）' : error ? '取得できません' : '読み込み中'}</span></div><div className="search-line"><input id="search" type="search" placeholder="検索する言葉を入力" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /><button type="submit" className="solid">検索</button></div></form>
+          <form className="search-panel" role="search" onSubmit={(event) => { event.preventDefault(); setPage(1); }}><div className="search-label-row"><div className="search-label-group"><label htmlFor="search">商品名・ショップ名</label>{isQuizTagCatalog && <span className="search-label-note">（「クイズ」タグの商品が対象）</span>}</div><span className="last-updated">最終更新：{catalog?.fetchedAt ? <time dateTime={catalog.fetchedAt}>{new Date(catalog.fetchedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })} JST</time> : catalog?.mode === 'sample' ? '未取得（サンプル）' : error ? '取得できません' : '読み込み中'}</span></div><div className="search-line"><input id="search" type="search" placeholder="検索する言葉を入力" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /><button type="submit" className="solid">検索</button></div></form>
           {!catalog && !error && <div className="empty panel" role="status">商品データを読み込んでいます…</div>}
           {error && <div className="empty panel" role="alert"><h3>商品データを読み込めませんでした</h3><p>{error}</p><button onClick={() => setReload((value) => value + 1)}>もう一度読み込む</button></div>}
           {catalog && <>
@@ -271,7 +272,7 @@ export function App() {
       </main>
     <footer className="shell footer"><strong>Que-Fil（キューフィル）</strong><p>BOOTH・ピクシブ株式会社の公式サービスではありません。</p>
       <details className="disclaimer"><summary>掲載情報・運営方針・免責事項</summary>
-        <p>BOOTHで<a href={BOOTH_SEARCH_URL} target="_blank" rel="noopener noreferrer">「クイズ」と検索できる商品</a>を掲載しています。</p>
+        <p>{sourceUrl ? <>取得元はBOOTHの<a href={sourceUrl.href} target="_blank" rel="noopener noreferrer">{isQuizTagCatalog ? "「クイズ」タグ・新着順" : "商品一覧"}</a>です。</> : <>BOOTHの「クイズ」タグで見つかる商品を探せるサービスです。</>}</p>
         <p>本サービスは、<a href="https://booth.pm/guidelines" target="_blank" rel="noopener noreferrer">BOOTHのガイドライン</a>に従って運営する方針です。BOOTH運営から本サービスに関する指摘を受けた場合は、直ちにサービスを閉鎖し、情報の収集・提供を停止します。</p>
         <p>掲載情報は取得時点のもので、最新の情報ではない場合があります。正確性・完全性・最新性を保証するものではありません。価格、販売状況、商品内容などの最終確認と購入は、BOOTHの商品ページで行ってください。</p>
         <p>商品画像・商品名などの権利は、それぞれの権利者に帰属します。非表示設定は利用者個人の好みを整理するためのもので、商品やショップの品質を評価・断定するものではありません。</p>

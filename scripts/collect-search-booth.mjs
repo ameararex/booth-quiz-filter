@@ -33,7 +33,7 @@ export async function collectSearchCatalog({ pageLimit = Infinity, publish = tru
     const result = await collectSearchProducts({ pageLimit,
       readPage: async (url, page) => {
         budget();
-        const path = `${dir}/search-new.${page}.json`;
+        const path = `${dir}/quiz-tag-new.${page}.json`;
         try {
           const cached = JSON.parse(await readFile(path, 'utf8'));
           const age = Date.now() - Date.parse(cached.fetchedAt);
@@ -58,10 +58,10 @@ export async function collectSearchCatalog({ pageLimit = Infinity, publish = tru
       onPage: async (snapshot) => {
         progress = { ...progress, pages: snapshot.pageCount, products: snapshot.ids.length, requestCount: requests, updatedAt: new Date().toISOString() };
         await writeFile(progressPath, JSON.stringify(progress, null, 2));
-        console.log(`クイズ検索・新着順: ${snapshot.pageCount}ページ / ${snapshot.ids.length}商品`);
+        console.log(`「クイズ」タグ・新着順: ${snapshot.pageCount}ページ / ${snapshot.ids.length}商品`);
       },
     });
-    const raw = { version: 1, mode: 'live', sourceUrl: SEARCH_URL, fetchedAt: new Date().toISOString(), orderLabel: 'BOOTHの新着順', coverage: result.snapshot.hasMore ? `「クイズ」検索の新着順の先頭${result.snapshot.pageCount}ページを取得しています。検索・並べ替えはこの範囲が対象です。` : '「クイズ」検索の新着順で最後の公開ページまで取得しました。取得中の追加・変更により、同一時点の全商品を保証するものではありません。', products: result.products, sorts: { new: result.snapshot } };
+    const raw = { version: 1, mode: 'live', sourceUrl: SEARCH_URL, fetchedAt: new Date().toISOString(), orderLabel: 'BOOTHの新着順', coverage: result.snapshot.hasMore ? `「クイズ」タグの新着順の先頭${result.snapshot.pageCount}ページを取得しています。検索・並べ替えはこの範囲が対象です。` : '「クイズ」タグの新着順で最後の公開ページまで取得しました。取得中の追加・変更により、同一時点の全商品を保証するものではありません。', products: result.products, sorts: { new: result.snapshot } };
     parseCatalog(raw);
     const text = JSON.stringify(raw, null, 2) + '\n';
     if (Buffer.byteLength(text) > 20 * 1024 * 1024) throw new Error('配信用JSONの容量予算を超えたため更新しません。');
@@ -79,7 +79,7 @@ export async function collectSearchCatalog({ pageLimit = Infinity, publish = tru
     }
     progress = { ...progress, status: 'complete', partial: result.snapshot.hasMore, published: publish, finishedAt: new Date().toISOString() };
     await writeFile(progressPath, JSON.stringify(progress, null, 2));
-    if (process.env.GITHUB_STEP_SUMMARY) await writeFile(process.env.GITHUB_STEP_SUMMARY, `「クイズ」検索の新着順 ${raw.products.length}商品。${result.snapshot.hasMore ? '部分取得' : '最終ページまで取得'}。価格・スキ順はブラウザ内で計算します。\n`, { flag: 'a' });
+    if (process.env.GITHUB_STEP_SUMMARY) await writeFile(process.env.GITHUB_STEP_SUMMARY, `「クイズ」タグの新着順 ${raw.products.length}商品。${result.snapshot.hasMore ? '部分取得' : '最終ページまで取得'}。価格・スキ順はブラウザ内で計算します。\n`, { flag: 'a' });
     return raw;
   } catch (error) {
     await writeFile(progressPath, JSON.stringify({ ...progress, status: 'stopped', error: error.message }, null, 2));
