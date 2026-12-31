@@ -54,6 +54,8 @@ export function App() {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState('');
+  const [excludeLowLikes, setExcludeLowLikes] = useState(false);
+  const [likesThreshold, setLikesThreshold] = useState(0);
   const [page, setPage] = useState(1);
   const [display, setDisplay] = useState<'grid' | 'list'>('grid');
   const [sortOrder, setSortOrder] = useState<SortOrder>('new');
@@ -144,7 +146,10 @@ export function App() {
   const scopedProducts = catalog ? sortProducts(catalog.products, catalog.mode, sortOrder, catalog.sorts) : [];
   // 保存は即時に行い、消えるアニメーションの間だけ対象ショップの商品を残す。
   const available = scopedProducts.filter((product) => !hiddenShops.has(product.shopId) || product.shopId === pendingHide);
-  const results = available.filter((product) => matchesSearch(product.name, product.shopName, query));
+  const results = available.filter((product) =>
+    (!excludeLowLikes || product.likes == null || product.likes > likesThreshold) &&
+    matchesSearch(product.name, product.shopName, query),
+  );
   const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const visible = results.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -233,14 +238,33 @@ export function App() {
 
         {view === 'catalog' ? <>
           <h2 className="sr-only">商品を探す</h2>
-          <form className="search-panel" role="search" onSubmit={(event) => { event.preventDefault(); setPage(1); }}><div className="search-label-row"><div className="search-label-group"><label htmlFor="search">商品名・ショップ名</label>{isQuizTagCatalog && <span className="search-label-note">（「クイズ」タグの商品が対象）</span>}</div><span className="last-updated">最終更新：{catalog?.fetchedAt ? <time dateTime={catalog.fetchedAt}>{new Date(catalog.fetchedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })} JST</time> : catalog?.mode === 'sample' ? '未取得（サンプル）' : error ? '取得できません' : '読み込み中'}</span></div><div className="search-line"><input id="search" type="search" placeholder="検索する言葉を入力" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /><button type="submit" className="solid">検索</button></div></form>
+          <form className="search-panel" role="search" onSubmit={(event) => { event.preventDefault(); setPage(1); }}>
+            <div className="search-label-row"><div className="search-label-group"><label htmlFor="search">商品名・ショップ名</label>{isQuizTagCatalog && <span className="search-label-note">（「クイズ」タグの商品が対象）</span>}</div><span className="last-updated">最終更新：{catalog?.fetchedAt ? <time dateTime={catalog.fetchedAt}>{new Date(catalog.fetchedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })} JST</time> : catalog?.mode === 'sample' ? '未取得（サンプル）' : error ? '取得できません' : '読み込み中'}</span></div>
+            <div className="search-line"><input id="search" type="search" placeholder="検索する言葉を入力" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /><button type="submit" className="solid">検索</button></div>
+            <div className="search-filter">
+              <label>
+                <input id="exclude-low-likes" type="checkbox" aria-label="指定したスキ数以下の商品を除外する" checked={excludeLowLikes} onChange={(event) => { setExcludeLowLikes(event.target.checked); setPage(1); }} />
+                スキ数が
+              </label>
+              <input className="likes-threshold" type="number" aria-label="除外するスキ数の上限" inputMode="numeric" min={0} max={Number.MAX_SAFE_INTEGER} step={1} defaultValue={likesThreshold} disabled={!excludeLowLikes}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  if (!input.validity.valid || !Number.isSafeInteger(input.valueAsNumber)) return;
+                  setLikesThreshold(input.valueAsNumber);
+                  setPage(1);
+                }}
+                onBlur={(event) => { event.currentTarget.value = String(likesThreshold); }}
+              />
+              <label htmlFor="exclude-low-likes">件以下の商品を除外する</label>
+            </div>
+          </form>
           {!catalog && !error && <div className="empty panel" role="status">商品データを読み込んでいます…</div>}
           {error && <div className="empty panel" role="alert"><h3>商品データを読み込めませんでした</h3><p>{error}</p><button onClick={() => setReload((value) => value + 1)}>もう一度読み込む</button></div>}
           {catalog && <>
             <div ref={resultsStartRef} className="toolbar"><p className="result-summary" role="status"><strong>{results.length}</strong>件<span className="hidden-summary">非表示 {scopedProducts.length - available.length}件</span></p><div className="display-controls"><select aria-label="並び順" value={catalog.mode === 'sample' || catalog.sorts ? sortOrder : 'source'} onChange={(event) => { setSortOrder(event.target.value as SortOrder); setPage(1); }}>{catalog.mode === 'sample' || catalog.sorts ? Object.entries(SORT_OPTIONS).map(([key, label]) => <option key={key} value={key} disabled={key === 'wish_lists' ? !catalog.products.some((product) => product.likes != null) : key.startsWith('price_') ? !catalog.products.some((product) => product.priceYen != null) : false}>{label}{catalog.mode === 'sample' ? '（仮）' : ''}</option>) : <option value="source">{catalog.orderLabel}</option>}</select><ViewToggle value={display} onChange={setDisplay} /></div></div>
             <Pagination page={currentPage} pages={pages} position="top" onChange={changePage} />
             {sortOrder !== 'new' && sortOrder !== 'source' && <p className="sort-help">価格は表示の最低額で比較します。同じ価格・スキ数の商品は新着順、不明な値は末尾に表示します。</p>}
-            {results.length === 0 ? <div className="empty panel"><h3>表示できる商品がありません</h3><p>検索語を変えるか、非表示の設定を確認してください。</p><div className="actions"><button onClick={() => { setQuery(''); setPage(1); }}>検索を解除</button><button onClick={() => setView('settings')}>非表示を確認</button></div></div> : <div ref={resultsRef} tabIndex={-1} role="region" aria-label="商品一覧" className={`products ${display === 'list' ? 'list' : ''}`}>{visible.map((product) => <ProductCard key={product.id} product={product} mode={catalog.mode} hiding={pendingHide === product.shopId} disabled={hidden.blocked || Boolean(pendingHide)} onHide={() => hide(product)} />)}</div>}
+            {results.length === 0 ? <div className="empty panel"><h3>表示できる商品がありません</h3><p>{excludeLowLikes ? '検索語を変えるか、スキ数の除外条件や非表示の設定を確認してください。' : '検索語を変えるか、非表示の設定を確認してください。'}</p><div className="actions"><button onClick={() => { setQuery(''); setPage(1); }}>検索を解除</button><button onClick={() => setView('settings')}>非表示を確認</button></div></div> : <div ref={resultsRef} tabIndex={-1} role="region" aria-label="商品一覧" className={`products ${display === 'list' ? 'list' : ''}`}>{visible.map((product) => <ProductCard key={product.id} product={product} mode={catalog.mode} hiding={pendingHide === product.shopId} disabled={hidden.blocked || Boolean(pendingHide)} onHide={() => hide(product)} />)}</div>}
             <Pagination page={currentPage} pages={pages} position="bottom" onChange={changePage} />
           </>}
         </> : <>
